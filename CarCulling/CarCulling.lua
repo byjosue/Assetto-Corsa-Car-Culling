@@ -23,6 +23,9 @@
   (only when there are more than a chosen number of cars), and with the distance measured along the track instead
   of in a straight line (switching to a straight line by itself when you leave the track).
 
+  Replays: while a replay is on (sim.isReplayActive) the app switches itself off and every car is drawn; it switches
+  itself on again when the replay ends. This can be turned off in the window ("Switch off while watching a replay").
+
   Install: put this folder in  assettocorsa/apps/lua/  (the file name has to match the folder name).
   Settings are in the "Car Culling" window (open it from the apps bar in the game).
   To draw all the cars again untick "Active": closing the window does not stop the app.
@@ -33,6 +36,7 @@ local sim = ac.getSim()
 -- settings (kept between sessions) -------------------------------------------------------------------------
 local stored = {
   enabled   = ac.storage('CarCulling.enabled', true),
+  offInReplay = ac.storage('CarCulling.offInReplay', true),
   hideEmpty = ac.storage('CarCulling.hideEmpty', true),
   pitsOnly  = ac.storage('CarCulling.emptyOnlyInPits', true),
   limit     = ac.storage('CarCulling.limitCars', false),
@@ -75,6 +79,17 @@ if cfg.distMode ~= 'raw' and cfg.distMode ~= 'track' then cfg.distMode = 'raw' e
 local function save(key, value)
   cfg[key] = value
   stored[key]:set(value)
+end
+
+-- is a replay on right now? (a game or CSP version without the field counts as "no")
+local function inReplay()
+  return sim.isReplayActive == true
+end
+
+-- is the app doing its job right now? It is not while it is switched off, or while a replay is on
+-- (unless the window's replay option is off).
+local function isOn()
+  return cfg.enabled and not (cfg.offInReplay and inReplay())
 end
 
 -- state ----------------------------------------------------------------------------------------------------
@@ -184,7 +199,7 @@ end
 
 local function restoreAll()
   for i in pairs(hidden) do showCar(i) end
-  stats.hiddenEmpty, stats.hiddenFar = 0, 0
+  stats.hiddenEmpty, stats.hiddenFar, stats.hiddenFront, stats.hiddenBack = 0, 0, 0, 0
 end
 
 -- keeps the cars we hide switched off. Called at several moments of a frame, because the game
@@ -442,7 +457,7 @@ local function decide()
 end
 
 local function update(dt)
-  if not cfg.enabled then
+  if not isOn() then
     if next(hidden) ~= nil then restoreAll() end
     timer = 1e9 -- look again right away when switched on
     reconcile()
@@ -481,7 +496,7 @@ local function guarded(fn, ...)
 end
 
 local function atStage()
-  if cfg.enabled then enforce() end
+  if isOn() then enforce() end
   keepShown(false)
 end
 
@@ -504,10 +519,12 @@ simUpdate, frameBegin, afterOpaque, uiFrame = script.simUpdate, script.frameBegi
 local function buildReport()
   local lines = {}
   local function add(...) lines[#lines + 1] = string.format(...) end
-  add('Car Culling 1.5.1 | method %s | cars %d, driven %d, hidden: empty %d, far %d | restored fine: %d',
+  add('Car Culling 1.6 | method %s | cars %d, driven %d, hidden: empty %d, far %d | restored fine: %d',
     cfg.method, stats.total, stats.driven, stats.hiddenEmpty, stats.hiddenFar, stats.restoreOk)
   add('distance: %s | front/back limits: %s, %d other cars | hidden in front %d, behind %d',
     stats.measuring, stats.splitState, stats.candidates, stats.hiddenFront, stats.hiddenBack)
+  add('replay: %s | switch off in replays: %s | app working: %s',
+    inReplay() and 'on' or 'no', cfg.offInReplay and 'yes' or 'no', isOn() and 'yes' or 'no')
   local failed, pending = 0, 0
   for _, h in pairs(held) do
     if h.failed then failed = failed + 1 elseif h.left ~= nil then pending = pending + 1 end
@@ -558,6 +575,16 @@ end
 
 function script.windowMain(dt)
   toggle('Active', 'enabled')
+  local g0 = grey(not cfg.enabled)
+  ui.indent()
+  toggle('Switch off while watching a replay', 'offInReplay')
+  ui.unindent()
+  endGrey(g0)
+  if cfg.enabled and cfg.offInReplay and inReplay() then
+    ui.pushStyleColor(ui.StyleColor.Text, rgbm(0.5, 0.85, 1, 1))
+    ui.textWrapped('A replay is on: the app is switched off and every car is drawn. It switches itself on again when the replay ends.')
+    ui.popStyleColor()
+  end
 
   ui.separator()
   local g1 = grey(not cfg.enabled)

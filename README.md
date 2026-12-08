@@ -19,8 +19,9 @@ Online servers make the game draw every car slot, including the ones nobody is d
 - **Two ways to measure distance.**
   - *Straight line*: as the crow flies.
   - *Along the track*: the distance you would have to drive. A car on the far side of a hairpin counts as far away even if it is close in a straight line, because you are much less likely to see it. A car less than 20 m away is never hidden because of this.
-- **No pop-in off the track.** With *Straight line when off the track or in the pits* on, the app switches to straight-line distance by itself while you are off the track (3 or more wheels, plus about 2 seconds after) or in the pit lane, and when the camera is far from the car (replays, free camera).
+- **No pop-in off the track.** With *Straight line when off the track or in the pits* on, the app switches to straight-line distance by itself while you are off the track (3 or more wheels, plus about 2 seconds after) or in the pit lane, and when the camera is far from the car (free camera).
 - **Separate limits in front of and behind you.** Draw more cars ahead, where you look, and fewer behind, where you only see them in the mirror. This only applies above a number of other cars you choose; below it, the normal limits are used. Cars have to move 5 m into the other half before they change sides, so cars side by side don't flicker in and out.
+- **Switches itself off in replays.** While a replay is on, every car is drawn and the app waits; when the replay ends it carries on by itself. Optional, on by default.
 - **Works in races against bots too**, so you can tune the settings offline. Bots count as drivers, so *Hide cars nobody is driving* leaves them alone (it only hides the empty slots of an online server).
 - **Live status** in the window: cars in the session, hidden as empty, hidden as far away (in front and behind), which distance measure is in use, and whether the front/back limits are active.
 
@@ -34,7 +35,7 @@ Online servers make the game draw every car slot, including the ones nobody is d
    assettocorsa\apps\lua\CarCulling\icon.png
    ```
 
-   (When updating, delete the old `CarCulling` folder first and copy all three files, since the manifest changes between versions.)
+   (When updating, delete the old `CarCulling` folder first and copy all three files, since the manifest changes between versions. Your settings are kept.)
 
 2. Restart the game (not just the session) and join an online server or a race against bots.
 3. The app starts by itself with the game and keeps running with its window closed. To change settings or see the counters, open **Car Culling** from the in-game app list.
@@ -48,6 +49,7 @@ The numbers match the picture above.
 | # | Option | What it does |
 |---|--------|--------------|
 | 1 | **Active** | Master switch. Untick it and every car is drawn again. |
+| 1 | **Switch off while watching a replay** | While a replay is on, the app stops hiding cars and every car is drawn; it turns itself back on when the replay ends. Untick it to keep the app working in replays. Only matters while *Active* is ticked. |
 | 2 | **Hide cars nobody is driving** | Hides the empty slots. *Only while parked in the pit lane* limits it to cars sitting parked in the pits. |
 | 3 | **How cars are hidden** | *The car and every part of it* (default, the one that works online), *The car as a whole only* (lightest, but online the game may switch the car on again before it is drawn, so it can flicker), *Switch unoccupied cars off* (uses `ac.setCarActive` for empty slots; far cars still use the first way). Try the third if the first leaves cars drawn or cars don't come back. |
 | 4 | **Only draw the nearest cars** | Turns the distance limit on. Cars inside the "always draw" distance are never hidden. |
@@ -76,9 +78,19 @@ The window only shows the sliders that do something with your current settings.
 
 Online, hiding the car's scene node alone only makes it flicker (the game appears to switch it back on), and hiding every mesh of the car works but needs a reliable way back. So the app looks up all the meshes of a car once, before it is first hidden, remembers which of them were visible, and holds on to those references. It hides the car again at several moments of each frame, and restores each mesh with its own state when the car should be drawn. The result is checked afterwards, with a second restore method if the first did not work.
 
+Replays are detected with CSP's `sim.isReplayActive`.
+
+## Changelog
+
+- **1.6**: new option *Switch off while watching a replay* (on by default).
+- **1.5.1**: the window only shows the sliders that do something.
+- **1.5**: separate limits in front of and behind you, distance along the track with an automatic straight-line fallback.
+- **1.4.1**: the app also loads in races against bots.
+- **1.4**: hiding every mesh of a car, with a reliable way back.
+
 ## Reporting problems
 
-Open an issue and paste the text from **Copy report**. It includes the version, hide method, distance mode, front/back state, hidden counts and whether every car came back, which is usually enough to see what went wrong. Please also say which settings you used and whether you were online or against bots.
+Open an issue and paste the text from **Copy report**. It includes the version, hide method, distance mode, front/back state, hidden counts, replay state and whether every car came back, which is usually enough to see what went wrong. Please also say which settings you used and whether you were online or against bots.
 
 ## Credits
 
